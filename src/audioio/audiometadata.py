@@ -357,19 +357,18 @@ def load_metadata(fh, prefix=''):
         key = words[0]
         # get section level:
         level = 0
-        if len(value) == 0:
-            nident = len(key) - len(key.lstrip())
-            if ident_offs is None:
-                ident_offs = nident
-            elif ident is None:
-                if nident > ident_offs:
-                    ident = nident - ident_offs
-                    level = 1
-            else:
-                level = (nident - ident_offs)//ident
-            # close sections:
-            while len(cdatas) > level + 1:
-                cdatas[-1][sections.pop()] = cdatas.pop()
+        nident = len(key) - len(key.lstrip())
+        if ident_offs is None:
+            ident_offs = nident
+        elif ident is None:
+            if nident > ident_offs:
+                ident = nident - ident_offs
+                level = 1
+        else:
+            level = (nident - ident_offs)//ident
+        # close sections:
+        while len(cdatas) > level + 1:
+            cdatas[-1][sections.pop()] = cdatas.pop()
         # key:
         key = key.strip().strip('"')
         if len(value) == 0:
