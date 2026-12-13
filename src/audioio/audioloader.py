@@ -549,7 +549,7 @@ def load_extra_metadata(filepath, store_empty=False):
 
     Parameters
     ----------
-    filepath: str or file handle
+    filepath: str or Path
         The audio file from which to read metadata.
     store_empty: bool
         If `False` do not return meta data with empty values.
@@ -612,7 +612,7 @@ def metadata(filepath, store_empty=False):
 
     Parameters
     ----------
-    filepath: str or file handle
+    filepath: str, Path, or file handle
         The audio file from which to read metadata.
     store_empty: bool
         If `False` do not return meta data with empty values.
@@ -654,9 +654,10 @@ def metadata(filepath, store_empty=False):
         sf = riff_wavpack(filepath)
         if not sf is None:
             md = metadata_riff(sf, store_empty)
-    emd = load_extra_metadata(filepath, store_empty)
-    if len(emd) > 0:
-        md.update(**emd)
+    if not hasattr(filepath, 'read'):
+        emd = load_extra_metadata(filepath, store_empty)
+        if len(emd) > 0:
+            md.update(**emd)
     return md
 
 
