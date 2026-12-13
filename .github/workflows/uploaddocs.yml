@@ -17,7 +17,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt update
-          sudo apt install -y libblas-dev liblapack-dev gfortran libsndfile1 libsndfile1-dev libffi-dev ffmpeg libportaudio2 portaudio19-dev osspd libasound2-dev python3-dev
+          sudo apt install -y libblas-dev liblapack-dev gfortran pulseaudio libsndfile1 libsndfile1-dev libwavpack1 libffi-dev ffmpeg libportaudio2 portaudio19-dev osspd libasound2-plugins libasound2-dev python3-dev
           python -m pip install --upgrade pip
           pip install wavefile
           pip install git+https://github.com/melizalab/py-ewave
@@ -31,6 +31,20 @@ jobs:
           pip install mkdocs
           pip install genbadge[coverage]
           pip install -r requirements.txt
+
+      - name: Headless PulseAudio
+        run: |
+          pulseaudio --daemonize --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=dummy sink_properties=device.description=dummy
+
+      - name: Verify PulseAudio
+        run: |
+          python -c "import sounddevice as sd; print(sd.query_devices())"
+          python -c "import numpy as np, sounddevice as sd; sd.play(np.zeros(44100, dtype='float32'), 44100); sd.wait(); print('playback OK')"
+
+      - name: Check modules
+        run: python3 -m src.audioio.audiomodules
+        shell: bash
 
       - name: Run tests
         run: pytest -v --cov-report xml --cov-report html:cover --cov-report term --cov audioio tests/
