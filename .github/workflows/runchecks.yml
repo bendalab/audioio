@@ -33,7 +33,7 @@ jobs:
           pip install -r requirements.txt
 
       - name: Headless PulseAudio
-      run: |
+        run: |
           sudo mkdir -p /var/run/pulse && sudo chown pulse:pulse /var/run/pulse
           echo "load-module module-native-protocol-unix auth-anonymous=1" | sudo tee -a /etc/pulse/system.pa > /dev/null
           echo "load-module module-null-sink sink_name=dummy" | sudo tee -a /etc/pulse/system.pa > /dev/null
