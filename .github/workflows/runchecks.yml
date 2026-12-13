@@ -17,7 +17,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt update
-          sudo apt install -y libblas-dev liblapack-dev gfortran pulseaudio libsndfile1 libsndfile1-dev libwavpack1 libffi-dev ffmpeg libportaudio2 portaudio19-dev osspd libasound2-dev python3-dev
+          sudo apt install -y libblas-dev liblapack-dev gfortran pulseaudio libsndfile1 libsndfile1-dev libwavpack1 libffi-dev ffmpeg libportaudio2 portaudio19-dev osspd libasound2-plugins libasound2-dev python3-dev
           python -m pip install --upgrade pip
           pip install wavefile
           pip install git+https://github.com/melizalab/py-ewave
@@ -34,11 +34,13 @@ jobs:
 
       - name: Headless PulseAudio
         run: |
-          sudo mkdir -p /var/run/pulse && sudo chown pulse:pulse /var/run/pulse
-          echo "load-module module-native-protocol-unix auth-anonymous=1" | sudo tee -a /etc/pulse/system.pa > /dev/null
-          echo "load-module module-null-sink sink_name=dummy" | sudo tee -a /etc/pulse/system.pa > /dev/null
-          sudo pulseaudio --system --daemonize --disable-shm --exit-idle-time=-1
-          echo "PULSE_SERVER=unix:/var/run/pulse/native" >> "$GITHUB_ENV"
+          pulseaudio --daemonize --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=dummy sink_properties=device.description=dummy
+
+      - name: Verify PulseAudio
+        run: |
+          python -c "import sounddevice as sd; print(sd.query_devices())"
+          python -c "import numpy as np, sounddevice as sd; sd.play(np.zeros(44100, dtype='float32'), 44100); sd.wait(); print('playback OK')"
 
       - name: Check modules
         run: python3 -m src.audioio.audiomodules
