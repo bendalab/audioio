@@ -28,7 +28,7 @@ if len(sys.argv) > 0 and sys.argv[0] != '-m':
     from .audiomodules import installation_instruction
     from .bufferedarray import blocks, BufferedArray
     from .audioloader import load_audio, AudioLoader
-    from .audioloader import metadata, markers
+    from .audioloader import metadata, markers, load_extra_metadata
     from .audiotools import despike, unwrap
     from .audiometadata import flatten_metadata, unflatten_metadata
     from .audiometadata import write_metadata_text, print_metadata

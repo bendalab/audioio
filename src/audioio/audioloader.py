@@ -3,6 +3,7 @@
 - `load_audio()`: load a whole audio file at once.
 - `metadata()`: read metadata of an audio file.
 - `markers()`: read markers of an audio file.
+- `load_extra_metadata()`: read metadata from an accompanying text file.
 - class `AudioLoader`: read data from audio files in chunks.
 
 The read in data are always numpy arrays of floats ranging between -1 and 1.
@@ -538,8 +539,76 @@ def load_audio(filepath, verbose=0):
     return np.zeros(0), 0.0
 
 
+def load_extra_metadata(filepath, store_empty=False):
+    """Read metadata from an accompanying file.
+
+    For `filepath` of some audio file, like "data.wav", check for
+    accompanying text files with names matching "data-meta*.EXT",
+    where EXT is one of "yml", "dat", or "txt". If found, read
+    metadata from those files.
+
+    Parameters
+    ----------
+    filepath: str or file handle
+        The audio file from which to read metadata.
+    store_empty: bool
+        If `False` do not return meta data with empty values.
+
+    Returns
+    -------
+    meta_data: nested dict
+        Meta data contained in the accompanying yml, dat, or txt file.
+        Metadata from each accompanying file are stored as dictionaries
+        under the keys "Metadata", "Metadata1", "Metadata2", ...
+        In these dictionaries the first entry has the key "Metadata file"
+        and holds the name of the file from which the metadata where read in.
+        Keys of the nested dictionaries are always strings.  If the
+        corresponding values are dictionaries, then the key is the
+        section name of the metadata contained in the dictionary. All
+        other types of values are values for the respective key. In
+        particular they are strings. But other types like for example
+        ints or floats are also allowed.  See `audioio.audiometadata`
+        module for available functions to work with such metadata.
+
+    Examples
+    --------
+    ```
+    from audioio import load_extra_metadata, print_metadata
+    md = load_extra_metadata('data.wav')  # load from data-metadata.yml
+    print_metadata(md)
+    ```
+    results in something like
+    ```
+    Metadata:
+        Metadata file: data-metadata.yml
+        author: John Doe
+        date: 1970-01-01
+        ...
+    ```
+
+    """
+    md = {}
+    filepath = Path(filepath)
+    count = 0
+    for ext in ['yml', 'txt', 'dat']:
+        for mf in filepath.parent.glob(filepath.stem + '*meta*.' + ext):
+            fmd = {}
+            fmd['Metadata file'] = mf.name
+            fmd.update(**load_metadata(mf))
+            if count == 0:
+                md['Metadata'] = fmd
+            else:
+                md[f'Metadata{count}'] = fmd
+            count += 1
+    return md
+
+
 def metadata(filepath, store_empty=False):
     """Read metadata of an audio file.
+
+    If an accompanying text file is found, metadata are also loaded
+    from this file. For example, if the `filepath` of the audio file
+    is "data.wav", metadata are also read from "data-metadata.yml".
 
     Parameters
     ----------
@@ -565,6 +634,10 @@ def metadata(filepath, store_empty=False):
     ValueError
         Not a RIFF file.
 
+    See also
+    --------
+    load_extra_metadata()
+
     Examples
     --------
     ```
@@ -581,19 +654,9 @@ def metadata(filepath, store_empty=False):
         sf = riff_wavpack(filepath)
         if not sf is None:
             md = metadata_riff(sf, store_empty)
-    if not hasattr(filepath, 'readline'):
-        filepath = Path(filepath)
-        count = 0
-        for ext in ['yml', 'txt', 'dat']:
-            for mf in filepath.parent.glob(filepath.stem + '*meta*.' + ext):
-                fmd = {}
-                fmd['Metadata file'] = mf.name
-                fmd.update(**load_metadata(mf))
-                if count == 0:
-                    md['Metadata'] = fmd
-                else:
-                    md[f'Metadata{count}'] = fmd
-                count += 1
+    emd = load_extra_metadata(filepath, store_empty)
+    if len(emd) > 0:
+        md.update(**emd)
     return md
 
 
