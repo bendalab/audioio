@@ -5,6 +5,7 @@
 """
 
 
+import operator
 import numpy as np
 
             
@@ -233,48 +234,44 @@ class BufferedArray(object):
             return self.buffer[self.iter_counter - self.offset]
 
         
+    def _frame_index(self, index):
+        """Resolve a negative frame index before moving the buffer."""
+        if index < 0:
+            index += len(self)
+        if not 0 <= index < self.frames:
+            raise IndexError('frame index out of range')
+        return index
+
+
     def __getitem__(self, key):
-        """Access data of the audio file."""
+        """Access frames with array-style bounds for indices and slices."""
         if type(key) is tuple:
             index = key[0]
         else:
             index = key
         if isinstance(index, slice):
-            start = index.start
-            stop = index.stop
-            step = index.step
-            if start is None:
-                start = 0
+            # Keep accepting frame boundaries computed from floating-point times.
+            start = None if index.start is None else int(index.start)
+            stop = None if index.stop is None else int(index.stop)
+            step = None if index.step is None else int(index.step)
+            frames = range(*slice(start, stop, step).indices(len(self)))
+            if frames:
+                first, last = frames[0], frames[-1]
+                self.update_buffer(min(first, last), max(first, last) + 1)
+                stop = frames.stop - self.offset
+                # A negative stop would count backwards from the buffer end.
+                if frames.step < 0 and stop < 0:
+                    stop = None
+                newindex = slice(first - self.offset, stop, frames.step)
             else:
-                start = int(start)
-            if start < 0:
-                start += len(self)
-            if stop is None:
-                stop = len(self)
-            else:
-                stop = int(stop)
-            if stop < 0:
-                stop += len(self)
-            if stop > self.frames:
-                stop = self.frames
-            if step is None:
-                step = 1
-            else:
-                step = int(step)
-            self.update_buffer(start, stop)
-            newindex = slice(start - self.offset, stop - self.offset, step)
-        elif hasattr(index, '__len__'):
-            index = [inx if inx >= 0 else inx + len(self) for inx in index]
-            start = min(index)
-            stop = max(index)
-            self.update_buffer(start, stop + 1)
-            newindex = [inx - self.offset for inx in index]
+                newindex = slice(0, 0)
+        elif hasattr(index, '__len__') and getattr(index, 'ndim', 1) != 0:
+            index = [self._frame_index(operator.index(i)) for i in index]
+            if index:
+                self.update_buffer(min(index), max(index) + 1)
+            newindex = [i - self.offset for i in index]
         else:
-            if index > self.frames:
-                raise IndexError
-            index = int(index)
-            if index < 0:
-                index += len(self)
+            index = self._frame_index(int(index))
             self.update_buffer(index, index + 1)
             newindex = index - self.offset
         if type(key) is tuple:
